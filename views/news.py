@@ -31,6 +31,8 @@ def render_news(
 ):
             if "news_audio_cache" not in st.session_state:
                 st.session_state.news_audio_cache = {}
+            if "expanded_news_article" not in st.session_state:
+                st.session_state.expanded_news_article = None
 
             st.session_state.api_calls_today += 1
 
@@ -516,11 +518,28 @@ def render_news(
                             or "No Title"
                         )
 
-                        with st.expander(
+                        article_id = (
+                            formatted_article.get("url")
+                            or article_title
+                            or f"{query}:{idx}"
+                        )
+                        article_is_expanded = (
+                            st.session_state.expanded_news_article
+                            == article_id
+                        )
+                        if st.button(
                             f"📄 Article {idx}: "
                             f"{article_title[:80]}...",
-                            expanded=False,
+                            key=f"expand_article_{idx}_{article_id}",
+                            type="secondary",
+                            use_container_width=True,
                         ):
+                            st.session_state.expanded_news_article = (
+                                None if article_is_expanded else article_id
+                            )
+                            st.rerun()
+
+                        if article_is_expanded:
                             st.subheader(article_title)
 
                             c1, c2, c3 = st.columns(3)
@@ -597,11 +616,6 @@ def render_news(
                                 )
 
                                 with pcol1:
-                                    article_id = (
-                                        formatted_article.get("url")
-                                        or article_title
-                                        or f"{query}:{idx}"
-                                    )
                                     audio_cache_key = (
                                         article_id,
                                         language_code,
@@ -614,22 +628,8 @@ def render_news(
                                         audio_cache_key
                                         in st.session_state.news_audio_cache
                                     )
-                                    audio_button_key = (
-                                        f"generate_audio_{idx}_{article_id}"
-                                    )
-                                    audio_requested = st.button(
-                                        "🔊 Generate audio",
-                                        key=audio_button_key,
-                                        disabled=audio_is_cached,
-                                        help=(
-                                            "Generate audio only for this "
-                                            "story."
-                                        ),
-                                    )
 
-                                    if audio_requested and (
-                                        not audio_is_cached
-                                    ):
+                                    if not audio_is_cached:
                                         slow_mode = speech_speed == "Slow 🐢"
                                         with st.spinner(
                                             "🔊 Generating audio for this "
