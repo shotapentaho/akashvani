@@ -537,7 +537,7 @@ def render_news(
                             st.session_state.expanded_news_article = (
                                 None if article_is_expanded else article_id
                             )
-                            st.rerun()
+                            article_is_expanded = not article_is_expanded
 
                         if article_is_expanded:
                             st.subheader(article_title)
