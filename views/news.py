@@ -505,20 +505,6 @@ def render_news(
 
                 st.markdown("---")
 
-                selected_article_idx = st.selectbox(
-                    "Select an article to translate and generate audio:",
-                    options=[None, *range(len(articles))],
-                    format_func=lambda article_idx: (
-                        "Select an article..."
-                        if article_idx is None
-                        else (
-                            f"Article {article_idx + 1}: "
-                            f"{(articles[article_idx].get('title') or 'No Title')[:100]}"
-                        )
-                    ),
-                    key="selected_news_article",
-                )
-
                 for idx, article in enumerate(articles, 1):
                     try:
                         formatted_article = format_article(article)
@@ -533,7 +519,7 @@ def render_news(
                         with st.expander(
                             f"📄 Article {idx}: "
                             f"{article_title[:80]}...",
-                            expanded=(idx == 1),
+                            expanded=False,
                         ):
                             st.subheader(article_title)
 
@@ -558,14 +544,6 @@ def render_news(
                                 )
 
                             st.markdown("---")
-
-                            if selected_article_idx != idx - 1:
-                                st.info(
-                                    "Select this article above to generate "
-                                    "its summary, translation, and audio."
-                                )
-                                st.markdown("---")
-                                continue
 
                             try:
                                 if use_ai_summary:
