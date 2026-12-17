@@ -31,8 +31,6 @@ def render_news(
 ):
             if "news_audio_cache" not in st.session_state:
                 st.session_state.news_audio_cache = {}
-            if "expanded_news_article" not in st.session_state:
-                st.session_state.expanded_news_article = None
 
             st.session_state.api_calls_today += 1
 
@@ -479,8 +477,9 @@ def render_news(
                                         )
 
                                 if match.get("url"):
-                                    st.markdown(
-                                        f"[📰 Read Full Article]({match['url']})"
+                                    st.link_button(
+                                        "📰 Read Full Article",
+                                        match["url"],
                                     )
 
                             else:
@@ -523,23 +522,11 @@ def render_news(
                             or article_title
                             or f"{query}:{idx}"
                         )
-                        article_is_expanded = (
-                            st.session_state.expanded_news_article
-                            == article_id
-                        )
-                        if st.button(
+                        with st.expander(
                             f"📄 Article {idx}: "
                             f"{article_title[:80]}...",
-                            key=f"expand_article_{idx}_{article_id}",
-                            type="secondary",
-                            use_container_width=True,
+                            expanded=False,
                         ):
-                            st.session_state.expanded_news_article = (
-                                None if article_is_expanded else article_id
-                            )
-                            article_is_expanded = not article_is_expanded
-
-                        if article_is_expanded:
                             st.subheader(article_title)
 
                             c1, c2, c3 = st.columns(3)
@@ -685,9 +672,9 @@ def render_news(
                                     )
 
                                     if article_url != "#":
-                                        st.markdown(
-                                            f"[🔗 Read Full Article]"
-                                            f"({article_url})"
+                                        st.link_button(
+                                            "🔗 Read Full Article",
+                                            article_url,
                                         )
 
                             except Exception as e:

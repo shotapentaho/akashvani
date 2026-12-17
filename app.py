@@ -584,8 +584,14 @@ if auto_search:
 weather_selection_active = (
     st.session_state.get("weather_selection_query") == query
 )
+active_search_is_stable = (
+    bool(query)
+    and st.session_state.get("active_query") == query
+)
 
-if auto_search or weather_selection_active:
+# Streamlit reruns the script for every mobile button tap. Keep rendering the
+# current results on those reruns so expanding an article does not blank them.
+if auto_search or weather_selection_active or active_search_is_stable:
     if not query or len(query.strip()) < 2:
         st.warning(
             "⚠️ Please enter a valid news topic "
