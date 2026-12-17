@@ -29,14 +29,8 @@ def render_news(
     news_api_key, gnews_api_key, serpapi_key, serpapi_enabled,
     db_tracking_enabled, session_id, track_search_query, record_api_call,
 ):
-            previous_audio_language = st.session_state.get(
-                "news_audio_language"
-            )
-            language_changed = (
-                previous_audio_language is not None
-                and previous_audio_language != language_code
-            )
-            st.session_state.news_audio_language = language_code
+            if "news_audio_cache" not in st.session_state:
+                st.session_state.news_audio_cache = {}
 
             st.session_state.api_calls_today += 1
 
@@ -511,28 +505,6 @@ def render_news(
 
                 st.markdown("---")
 
-                story_options = ["Select a story to generate audio"]
-                story_options.extend(
-                    f"Article {idx}: "
-                    f"{(article.get('title') or 'No Title')[:80]}"
-                    for idx, article in enumerate(articles, 1)
-                )
-                selected_story = st.selectbox(
-                    "Choose a story to listen to",
-                    story_options,
-                    key="selected_story_for_audio",
-                    help=(
-                        "Audio is generated only for the selected story, "
-                        "so other users can be served without waiting for "
-                        "every article to finish."
-                    ),
-                )
-                selected_story_idx = (
-                    story_options.index(selected_story)
-                    if selected_story != story_options[0]
-                    else None
-                )
-
                 for idx, article in enumerate(articles, 1):
                     try:
                         formatted_article = format_article(article)
@@ -625,50 +597,85 @@ def render_news(
                                 )
 
                                 with pcol1:
-                                    if idx == selected_story_idx:
-                                        st.write(
-                                            f"**🔊 Listen to this article in "
-                                            f"{selected_language}:**"
-                                        )
+                                    article_id = (
+                                        formatted_article.get("url")
+                                        or article_title
+                                        or f"{query}:{idx}"
+                                    )
+                                    audio_cache_key = (
+                                        article_id,
+                                        language_code,
+                                        speech_speed,
+                                        voice_selection,
+                                        duration_key,
+                                        use_ai_summary,
+                                    )
+                                    audio_is_cached = (
+                                        audio_cache_key
+                                        in st.session_state.news_audio_cache
+                                    )
+                                    audio_button_key = (
+                                        f"generate_audio_{idx}_{article_id}"
+                                    )
+                                    audio_requested = st.button(
+                                        "🔊 Generate audio",
+                                        key=audio_button_key,
+                                        disabled=audio_is_cached,
+                                        help=(
+                                            "Generate audio only for this "
+                                            "story."
+                                        ),
+                                    )
 
-                                        audio_slot = st.empty()
-                                        if language_changed:
-                                            audio_slot.empty()
-                                            st.caption(
-                                                "Language changed. Rebuilding "
-                                                "this story's audio..."
-                                            )
-
+                                    if audio_requested and (
+                                        not audio_is_cached
+                                    ):
                                         slow_mode = speech_speed == "Slow 🐢"
-                                        audio = text_to_speech(
-                                            audio_content,
-                                            language_code,
-                                            slow=slow_mode,
-                                            voice=voice_selection,
-                                        )
-
-                                        if audio:
-                                            audio_slot.audio(
-                                                audio,
-                                                format="audio/mp3",
+                                        with st.spinner(
+                                            "🔊 Generating audio for this "
+                                            "story..."
+                                        ):
+                                            audio = text_to_speech(
+                                                audio_content,
+                                                language_code,
+                                                slow=slow_mode,
+                                                voice=voice_selection,
                                             )
+                                        if audio:
+                                            st.session_state.news_audio_cache[
+                                                audio_cache_key
+                                            ] = audio.getvalue()
                                         else:
                                             st.info(
                                                 "📝 Voice narration not "
                                                 "available "
                                                 f"for {selected_language}"
                                             )
-                                    else:
-                                        st.caption(
-                                            "Select this story above to "
-                                            "generate its audio."
+
+                                    cached_audio = (
+                                        st.session_state.news_audio_cache.get(
+                                            audio_cache_key
+                                        )
+                                    )
+                                    if cached_audio:
+                                        st.write(
+                                            f"**🔊 Listen to this article in "
+                                            f"{selected_language}:**"
+                                        )
+                                        st.audio(
+                                            cached_audio,
+                                            format="audio/mp3",
                                         )
 
                                 with pcol2:
-                                    if idx == selected_story_idx:
+                                    if cached_audio:
+                                        speed_display = (
+                                            get_speech_speed_display(
+                                                speech_speed == "Slow 🐢"
+                                            )
+                                        )
                                         st.caption(
-                                            f"Speed: "
-                                            f"{get_speech_speed_display(slow_mode)}"
+                                            f"Speed: {speed_display}"
                                         )
 
                                 with pcol3:
