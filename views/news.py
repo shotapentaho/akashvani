@@ -29,6 +29,15 @@ def render_news(
     news_api_key, gnews_api_key, serpapi_key, serpapi_enabled,
     db_tracking_enabled, session_id, track_search_query, record_api_call,
 ):
+            previous_audio_language = st.session_state.get(
+                "news_audio_language"
+            )
+            language_changed = (
+                previous_audio_language is not None
+                and previous_audio_language != language_code
+            )
+            st.session_state.news_audio_language = language_code
+
             st.session_state.api_calls_today += 1
 
             articles = []
@@ -502,6 +511,28 @@ def render_news(
 
                 st.markdown("---")
 
+                story_options = ["Select a story to generate audio"]
+                story_options.extend(
+                    f"Article {idx}: "
+                    f"{(article.get('title') or 'No Title')[:80]}"
+                    for idx, article in enumerate(articles, 1)
+                )
+                selected_story = st.selectbox(
+                    "Choose a story to listen to",
+                    story_options,
+                    key="selected_story_for_audio",
+                    help=(
+                        "Audio is generated only for the selected story, "
+                        "so other users can be served without waiting for "
+                        "every article to finish."
+                    ),
+                )
+                selected_story_idx = (
+                    story_options.index(selected_story)
+                    if selected_story != story_options[0]
+                    else None
+                )
+
                 for idx, article in enumerate(articles, 1):
                     try:
                         formatted_article = format_article(article)
@@ -589,41 +620,56 @@ def render_news(
                                     st.success(audio_content)
                                     st.markdown("---")
 
-                                st.write(
-                                    f"**🔊 Listen to this article in "
-                                    f"{selected_language}:**"
-                                )
-
                                 pcol1, pcol2, pcol3 = st.columns(
                                     [3, 1, 1]
                                 )
 
                                 with pcol1:
-                                    slow_mode = speech_speed == "Slow 🐢"
-
-                                    audio = text_to_speech(
-                                        audio_content,
-                                        language_code,
-                                        slow=slow_mode,
-                                        voice=voice_selection,
-                                    )
-
-                                    if audio:
-                                        st.audio(
-                                            audio,
-                                            format="audio/mp3",
+                                    if idx == selected_story_idx:
+                                        st.write(
+                                            f"**🔊 Listen to this article in "
+                                            f"{selected_language}:**"
                                         )
+
+                                        audio_slot = st.empty()
+                                        if language_changed:
+                                            audio_slot.empty()
+                                            st.caption(
+                                                "Language changed. Rebuilding "
+                                                "this story's audio..."
+                                            )
+
+                                        slow_mode = speech_speed == "Slow 🐢"
+                                        audio = text_to_speech(
+                                            audio_content,
+                                            language_code,
+                                            slow=slow_mode,
+                                            voice=voice_selection,
+                                        )
+
+                                        if audio:
+                                            audio_slot.audio(
+                                                audio,
+                                                format="audio/mp3",
+                                            )
+                                        else:
+                                            st.info(
+                                                "📝 Voice narration not "
+                                                "available "
+                                                f"for {selected_language}"
+                                            )
                                     else:
-                                        st.info(
-                                            "📝 Voice narration not available "
-                                            f"for {selected_language}"
+                                        st.caption(
+                                            "Select this story above to "
+                                            "generate its audio."
                                         )
 
                                 with pcol2:
-                                    st.caption(
-                                        f"Speed: "
-                                        f"{get_speech_speed_display(slow_mode)}"
-                                    )
+                                    if idx == selected_story_idx:
+                                        st.caption(
+                                            f"Speed: "
+                                            f"{get_speech_speed_display(slow_mode)}"
+                                        )
 
                                 with pcol3:
                                     article_url = (
